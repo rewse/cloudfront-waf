@@ -226,10 +226,10 @@ Resources:
             CloudWatchMetricsEnabled: true
             MetricName: RateLimitLogin
             SampledRequestsEnabled: true
-        # The Zabbix API, which IntelliTrend Mobile calls. The app peaked at 15
-        # requests per 10 minutes in fox's logs. The MCP server on fox calls
-        # the API without passing through CloudFront, so it does not count
-        # here.
+        # The Zabbix API. Apache on fox answers it only for home addresses, so
+        # requests through CloudFront from elsewhere get 403. The MCP server
+        # and the Zabbix bridge adapter on fox call the API without passing
+        # through CloudFront, so they do not count here.
         - Name: RateLimitZabbixApi
           Priority: 5
           Action:
