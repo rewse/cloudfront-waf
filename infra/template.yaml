@@ -325,6 +325,9 @@ Resources:
             CloudWatchMetricsEnabled: true
             MetricName: AWSManagedRulesLinuxRuleSet
             SampledRequestsEnabled: true
+        # UNIXShellCommandsVariables_BODY only labels here, so that the next
+        # rule can apply it everywhere except the LiveSync replication
+        # database on couchdb.
         - Name: AWSManagedRulesUnixRuleSet
           Priority: 10
           OverrideAction: !If
@@ -335,13 +338,63 @@ Resources:
             ManagedRuleGroupStatement:
               VendorName: AWS
               Name: AWSManagedRulesUnixRuleSet
+              RuleActionOverrides:
+                - Name: UNIXShellCommandsVariables_BODY
+                  ActionToUse:
+                    Count: {}
           VisibilityConfig:
             CloudWatchMetricsEnabled: true
             MetricName: AWSManagedRulesUnixRuleSet
             SampledRequestsEnabled: true
+        # Obsidian Self-hosted LiveSync writes notes to the obsidian database
+        # on couchdb through _bulk_docs, and those bodies carry note text,
+        # which can contain shell-like $VAR strings. Other hosts and paths
+        # keep the managed rule's verdict, and the rest of the Unix group
+        # still applies on couchdb. Like the managed groups, the rule only
+        # counts until BlockManagedRules is on.
+        - Name: UnixShellVariablesBody
+          Priority: 11
+          Action: !If
+            - BlockManagedRuleGroups
+            - Block: {}
+            - Count: {}
+          Statement:
+            AndStatement:
+              Statements:
+                - LabelMatchStatement:
+                    Scope: LABEL
+                    Key: awswaf:managed:aws:posix-os:UNIXShellCommandsVariables_Body
+                - NotStatement:
+                    Statement:
+                      AndStatement:
+                        Statements:
+                          - ByteMatchStatement:
+                              FieldToMatch:
+                                SingleHeader:
+                                  Name: host
+                              PositionalConstraint: EXACTLY
+                              SearchString: couchdb.rewse.jp
+                              TextTransformations:
+                                - Priority: 0
+                                  Type: NONE
+                          # Only the LiveSync write endpoint, matched exactly,
+                          # so no escaped or relative path can reach another
+                          # database through the exception.
+                          - ByteMatchStatement:
+                              FieldToMatch:
+                                UriPath: {}
+                              PositionalConstraint: EXACTLY
+                              SearchString: /obsidian/_bulk_docs
+                              TextTransformations:
+                                - Priority: 0
+                                  Type: NONE
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: UnixShellVariablesBody
+            SampledRequestsEnabled: true
         # The Zabbix web UI is written in PHP.
         - Name: AWSManagedRulesPHPRuleSet
-          Priority: 11
+          Priority: 12
           OverrideAction: !If
             - BlockManagedRuleGroups
             - None: {}
@@ -366,7 +419,7 @@ Resources:
         # fetchers following old rewse.jp/blog/ links, which redirect to
         # blog.rewse.jp.
         - Name: AWSManagedRulesBotControlRuleSet
-          Priority: 12
+          Priority: 13
           OverrideAction: !If
             - BlockManagedRuleGroups
             - None: {}
@@ -405,7 +458,7 @@ Resources:
         # come from the corporate network, so the logs can show them; it
         # never blocks.
         - Name: GeoLabel
-          Priority: 13
+          Priority: 14
           Action:
             Count: {}
           RuleLabels:

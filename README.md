@@ -38,7 +38,9 @@ The web ACL evaluates the rules in this order. Rules marked *count* only label a
 | `RateLimitLogin` | Block more than 100 requests per IP in 5 minutes to `/auth/`, `/login`, `/api/auth/`, `/api/login`, or `/zabbix/index`, and to exactly `/zabbix/` |
 | `RateLimitZabbixApi` | Block more than 300 requests per IP in 5 minutes to `/zabbix/api_jsonrpc.php` |
 | `RateLimitAll` | Block more than 3,000 requests per IP in 5 minutes |
-| Known bad inputs, core rule set, Linux, Unix, PHP | Block with `BlockManagedRules`, otherwise count. `SizeRestrictions_BODY` and `NoUserAgent_HEADER` always count |
+| Known bad inputs, core rule set, Linux, Unix | Block with `BlockManagedRules`, otherwise count. `SizeRestrictions_BODY`, `NoUserAgent_HEADER`, and `UNIXShellCommandsVariables_BODY` always count |
+| `UnixShellVariablesBody` | Block with `BlockManagedRules`, otherwise count, requests that `UNIXShellCommandsVariables_BODY` labeled, except `/obsidian/_bulk_docs` on `couchdb.rewse.jp`, where Obsidian Self-hosted LiveSync writes note text |
+| PHP | Block with `BlockManagedRules`, otherwise count |
 | Bot Control (common) | Block with `BlockManagedRules`, otherwise count. `CategoryAI`, `CategoryContentFetcher`, `CategoryHttpLibrary`, `CategoryScrapingFramework`, `CategorySocialMedia`, and `SignalNonBrowserUserAgent` always count |
 | `GeoLabel` | Count and label requests from outside Japan that do not come from the Amazon corporate network |
 

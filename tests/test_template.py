@@ -39,10 +39,15 @@ RULE_ORDER = [
     "AWSManagedRulesCommonRuleSet",
     "AWSManagedRulesLinuxRuleSet",
     "AWSManagedRulesUnixRuleSet",
+    "UnixShellVariablesBody",
     "AWSManagedRulesPHPRuleSet",
     "AWSManagedRulesBotControlRuleSet",
     "GeoLabel",
 ]
+
+UNIX_SHELL_VARIABLES_BODY_LABEL = (
+    "awswaf:managed:aws:posix-os:UNIXShellCommandsVariables_Body"
+)
 
 COUNT_PHASE_RULE_GROUPS = [
     "AWSManagedRulesAmazonIpReputationList",
@@ -241,6 +246,95 @@ def test_bot_control_api_client_rules_are_always_count(
         "CategorySocialMedia": {"Count": {}},
         "SignalNonBrowserUserAgent": {"Count": {}},
     }
+
+
+def test_unix_shell_variables_body_is_always_count(template: dict[str, Any]) -> None:
+    rule = _rules(template)["AWSManagedRulesUnixRuleSet"]
+
+    # The group only labels the body match; UnixShellVariablesBody decides.
+    assert _action_overrides(rule) == {"UNIXShellCommandsVariables_BODY": {"Count": {}}}
+
+
+def test_unix_shell_variables_body_blocks_outside_livesync(
+    template: dict[str, Any],
+) -> None:
+    rule = _rules(template)["UnixShellVariablesBody"]
+
+    # LiveSync replication bodies on couchdb carry note text that can look
+    # like $VAR; every other host and path keeps the managed rule's verdict.
+    assert rule["Statement"] == {
+        "AndStatement": {
+            "Statements": [
+                {
+                    "LabelMatchStatement": {
+                        "Scope": "LABEL",
+                        "Key": UNIX_SHELL_VARIABLES_BODY_LABEL,
+                    }
+                },
+                {
+                    "NotStatement": {
+                        "Statement": {
+                            "AndStatement": {
+                                "Statements": [
+                                    {
+                                        "ByteMatchStatement": {
+                                            "FieldToMatch": {
+                                                "SingleHeader": {"Name": "host"}
+                                            },
+                                            "PositionalConstraint": "EXACTLY",
+                                            "SearchString": "couchdb.rewse.jp",
+                                            "TextTransformations": [
+                                                {"Priority": 0, "Type": "NONE"}
+                                            ],
+                                        }
+                                    },
+                                    # Only the LiveSync write endpoint, matched
+                                    # exactly, so no escaped or relative path
+                                    # can reach another database through it.
+                                    {
+                                        "ByteMatchStatement": {
+                                            "FieldToMatch": {"UriPath": {}},
+                                            "PositionalConstraint": "EXACTLY",
+                                            "SearchString": "/obsidian/_bulk_docs",
+                                            "TextTransformations": [
+                                                {"Priority": 0, "Type": "NONE"}
+                                            ],
+                                        }
+                                    },
+                                ]
+                            }
+                        }
+                    }
+                },
+            ]
+        }
+    }
+    assert rule["VisibilityConfig"] == {
+        "CloudWatchMetricsEnabled": True,
+        "MetricName": "UnixShellVariablesBody",
+        "SampledRequestsEnabled": True,
+    }
+
+
+def test_unix_shell_variables_body_follows_parameter(template: dict[str, Any]) -> None:
+    rules = _rules(template)
+    condition, if_true, if_false = rules["UnixShellVariablesBody"]["Action"]
+
+    assert template["Conditions"][condition] == ["BlockManagedRules", "true"]
+    assert if_true == {"Block": {}}
+    assert if_false == {"Count": {}}
+    # The label exists only after the Unix rule group has run.
+    assert (
+        rules["AWSManagedRulesUnixRuleSet"]["Priority"]
+        < rules["UnixShellVariablesBody"]["Priority"]
+    )
+
+
+def test_rule_priorities_are_unique(template: dict[str, Any]) -> None:
+    web_acl = _only_resource(template, "AWS::WAFv2::WebACL")
+    priorities = [rule["Priority"] for rule in web_acl["Properties"]["Rules"]]
+
+    assert len(priorities) == len(set(priorities))
 
 
 def test_count_phase_rule_groups_follow_parameter(template: dict[str, Any]) -> None:
