@@ -347,13 +347,11 @@ Resources:
             MetricName: AWSManagedRulesUnixRuleSet
             SampledRequestsEnabled: true
         # Obsidian Self-hosted LiveSync writes notes to the obsidian database
-        # on couchdb, and the replication bodies carry note text, which can
-        # contain shell-like $VAR strings. Other hosts and paths keep the
-        # managed rule's verdict, and the rest of the Unix group still applies
-        # on couchdb. The path is normalized so that a literal ../ segment
-        # cannot reach another database through the exception; decoding it as
-        # well would push the web ACL over 1,500 WCU. Like the managed groups,
-        # the rule only counts until BlockManagedRules is on.
+        # on couchdb through _bulk_docs, and those bodies carry note text,
+        # which can contain shell-like $VAR strings. Other hosts and paths
+        # keep the managed rule's verdict, and the rest of the Unix group
+        # still applies on couchdb. Like the managed groups, the rule only
+        # counts until BlockManagedRules is on.
         - Name: UnixShellVariablesBody
           Priority: 11
           Action: !If
@@ -379,14 +377,17 @@ Resources:
                               TextTransformations:
                                 - Priority: 0
                                   Type: NONE
+                          # Only the LiveSync write endpoint, matched exactly,
+                          # so no escaped or relative path can reach another
+                          # database through the exception.
                           - ByteMatchStatement:
                               FieldToMatch:
                                 UriPath: {}
-                              PositionalConstraint: STARTS_WITH
-                              SearchString: /obsidian/
+                              PositionalConstraint: EXACTLY
+                              SearchString: /obsidian/_bulk_docs
                               TextTransformations:
                                 - Priority: 0
-                                  Type: NORMALIZE_PATH
+                                  Type: NONE
           VisibilityConfig:
             CloudWatchMetricsEnabled: true
             MetricName: UnixShellVariablesBody

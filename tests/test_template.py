@@ -288,16 +288,16 @@ def test_unix_shell_variables_body_blocks_outside_livesync(
                                             ],
                                         }
                                     },
+                                    # Only the LiveSync write endpoint, matched
+                                    # exactly, so no escaped or relative path
+                                    # can reach another database through it.
                                     {
                                         "ByteMatchStatement": {
                                             "FieldToMatch": {"UriPath": {}},
-                                            "PositionalConstraint": "STARTS_WITH",
-                                            "SearchString": "/obsidian/",
+                                            "PositionalConstraint": "EXACTLY",
+                                            "SearchString": "/obsidian/_bulk_docs",
                                             "TextTransformations": [
-                                                {
-                                                    "Priority": 0,
-                                                    "Type": "NORMALIZE_PATH",
-                                                },
+                                                {"Priority": 0, "Type": "NONE"}
                                             ],
                                         }
                                     },
